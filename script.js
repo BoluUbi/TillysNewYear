@@ -55,13 +55,17 @@ function boom() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = rand(-1, 1) * (1 - i / d.length) ** 3;
   }
-  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-  s.buffer = noise;
-  f.type = "lowpass";
-  f.frequency.value = 900;
-  g.gain.value = .35;
-  s.connect(f).connect(g).connect(audio.destination);
-  s.start();
+  const shot = (delay, volume, type, freq, length) => {
+    const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    s.buffer = noise;
+    f.type = type;
+    f.frequency.value = freq;
+    g.gain.value = volume;
+    s.connect(f).connect(g).connect(audio.destination);
+    s.start(audio.currentTime + delay, 0, length);
+  };
+  shot(0, 1.4, "lowpass", 2500, .9);
+  for (let i = 0; i < 12; i++) shot(rand(.15, .8), rand(.2, .6), "highpass", 2000, .05);
 }
 
 function burst(x, y, count = 60, power = 260, color = pick()) {
@@ -200,7 +204,14 @@ function celebrate() {
   later(() => rocket(x, y, () => form(year(), x, y, s, () => "#ffd58a")), 900);
   later(() => rocket(x, y, () => form(tilly(), x, y, s * .86, (a, b) => b > 20 ? "#1fbf4a" : "#fff6e9")), 4200);
   later(() => rocket(x, y, () => form(heart(), x, y, s, () => "#ff9db5", 2.4)), 7500);
-  [1900, 5300, 8600, 19600, 20100].forEach(t => later(() => { burst(rand(W * .1, W * .9), rand(H * .08, H * .25)); boom(); }, t));
+  [1900, 5300, 8600].forEach(t => later(() => { burst(rand(W * .1, W * .9), rand(H * .08, H * .25)); boom(); }, t));
+  later(gather, 10800);
+  for (let i = 0; i < 45; i++) {
+    later(() => {
+      burst(rand(W * .1, W * .9), rand(H * .1, H * .75), 70);
+      if (i % 3 === 0) boom();
+    }, 19800 + i * 130);
+  }
   later(() => {
     showing = false;
     wishPage.classList.remove("hush");
@@ -208,8 +219,7 @@ function celebrate() {
     wishPage.style.touchAction = wishPage.scrollHeight > wishPage.clientHeight ? "" : "none";
     wishNext.hidden = false;
     reveal(wishNext);
-  }, 20200);
-  later(gather, 10800);
+  }, 26000);
 }
 
 const observer = new IntersectionObserver(list => list.forEach(e => e.isIntersecting && e.target.classList.add("in")), { threshold: .15 });
@@ -287,7 +297,12 @@ function setSound(on) {
 }
 
 function play() {
+  if (audio) audio.resume();
+  music.volume = .5;
   music.muted = false;
+  music.ontimeupdate = () => {
+    if (music.duration - music.currentTime < 1.5) music.currentTime = 0;
+  };
   music.play().then(() => setSound(true)).catch(() => setSound(false));
 }
 
